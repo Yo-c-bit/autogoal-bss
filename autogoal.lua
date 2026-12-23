@@ -4788,6 +4788,7 @@ end
 ]====]
 _G.AutoGoalEmbeddedSources = __SOURCES
 -- ===== src/init.lua =====
+local __ok, __err = pcall(function()
 -- AutoGoal BSS entry point. Loaded by loader.lua after it sets _G.AutoGoalBase.
 local base = rawget(_G, "AutoGoalBase") or "https://raw.githubusercontent.com/CHANGE_ME/autogoal-bss/main/"
 if string.sub(base, -1) ~= "/" then
@@ -4846,10 +4847,12 @@ function AG.require(name)
 		error("ошибка синтаксиса в модуле " .. tostring(name) .. ": " .. tostring(parseErr))
 	end
 	local factory = chunk()
-	if type(factory) ~= "function" then
-		error("модуль " .. tostring(name) .. " не вернул функцию")
+	-- Most modules return a factory function(AG), while knowledge tables and
+	-- perf/rules return a plain table.
+	local module = factory
+	if type(factory) == "function" then
+		module = factory(AG)
 	end
-	local module = factory(AG)
 	AG.modules[name] = module
 	return module
 end
@@ -4943,3 +4946,14 @@ if preflight then
 	)
 end
 
+end)
+if not __ok then
+	warn("[AutoGoal] " .. tostring(__err))
+	pcall(function()
+		game:GetService("StarterGui"):SetCore("SendNotification", {
+			Title = "AutoGoal",
+			Text = "Ошибка запуска: " .. tostring(__err),
+			Duration = 12,
+		})
+	end)
+end
